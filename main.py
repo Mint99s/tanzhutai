@@ -19,7 +19,6 @@ class PinballGame:
         pygame.display.set_caption("Pinball Game")
         self.clock = pygame.time.Clock()
         
-        # 尝试加载中文字体
         try:
             self.font = pygame.font.Font("C:/Windows/Fonts/msyh.ttc", FONT_SIZE)
             self.small_font = pygame.font.Font("C:/Windows/Fonts/msyh.ttc", SMALL_FONT_SIZE)
@@ -31,7 +30,6 @@ class PinballGame:
                 self.font = pygame.font.Font(None, FONT_SIZE)
                 self.small_font = pygame.font.Font(None, SMALL_FONT_SIZE)
         
-        # 初始化游戏对象
         self.table = Table(self.screen)
         self.ball = Ball()
         self.left_flipper = Flipper(FLIPPER_LEFT_POS, True)
@@ -39,45 +37,39 @@ class PinballGame:
         self.launcher = Launcher()
         self.combo_system = ComboSystem()
         
-        # 创建边界墙壁
         self.walls = create_playfield_walls()
         
-        # 创建旋转障碍
         self.rotating_obstacles = [
-            RotatingObstacle((PLAYFIELD_LEFT + 150, 300), ROTATING_OBSTACLE_SIZE),
-            RotatingObstacle((PLAYFIELD_RIGHT - 150, 300), ROTATING_OBSTACLE_SIZE),
-            RotatingObstacle((SCREEN_WIDTH // 2, 450), ROTATING_OBSTACLE_SIZE)
+            RotatingObstacle((PLAYFIELD_LEFT + 150, 320), ROTATING_OBSTACLE_SIZE),
+            RotatingObstacle((PLAYFIELD_RIGHT - 150, 320), ROTATING_OBSTACLE_SIZE),
+            RotatingObstacle((SCREEN_WIDTH // 2, 480), ROTATING_OBSTACLE_SIZE)
         ]
         
-        # 创建得分区域
         self.score_zones = [
-            ScoreZone((PLAYFIELD_LEFT + 100, 200), SCORE_ZONE_RADIUS, GREEN, 100),
-            ScoreZone((PLAYFIELD_RIGHT - 100, 200), SCORE_ZONE_RADIUS, BLUE, 200),
+            ScoreZone((PLAYFIELD_LEFT + 100, 220), SCORE_ZONE_RADIUS, GREEN, 100),
+            ScoreZone((PLAYFIELD_RIGHT - 100, 400), SCORE_ZONE_RADIUS, BLUE, 200),
             ScoreZone((SCREEN_WIDTH // 2, 300), SCORE_ZONE_RADIUS, YELLOW, 300),
-            ScoreZone((PLAYFIELD_LEFT + 80, 400), SCORE_ZONE_RADIUS, RED, 500),
-            ScoreZone((PLAYFIELD_RIGHT - 80, 400), SCORE_ZONE_RADIUS, PURPLE, 400)
+            ScoreZone((PLAYFIELD_LEFT + 120, 500), SCORE_ZONE_RADIUS, RED, 500),
+            ScoreZone((PLAYFIELD_RIGHT - 120, 500), SCORE_ZONE_RADIUS, PURPLE, 400)
         ]
         
-        # 创建奖励灯
         self.reward_lights = []
         light_positions = [
             (PLAYFIELD_LEFT + 60, PLAYFIELD_TOP + 40),
             (PLAYFIELD_LEFT + 140, PLAYFIELD_TOP + 30),
             (PLAYFIELD_LEFT + 220, PLAYFIELD_TOP + 40),
-            (PLAYFIELD_RIGHT - 60, PLAYFIELD_TOP + 40),
-            (PLAYFIELD_RIGHT - 140, PLAYFIELD_TOP + 30),
-            (PLAYFIELD_RIGHT - 220, PLAYFIELD_TOP + 40)
+            (LAUNCH_CHANNEL_LEFT - 40, PLAYFIELD_TOP + 40),
+            (LAUNCH_CHANNEL_LEFT - 120, PLAYFIELD_TOP + 30),
+            (LAUNCH_CHANNEL_LEFT - 200, PLAYFIELD_TOP + 40)
         ]
         for i, pos in enumerate(light_positions):
             self.reward_lights.append(RewardLight(pos, REWARD_LIGHT_RADIUS, REWARD_LIGHT_COLORS[i]))
         
-        # 游戏状态
         self.game_state = GAME_STATE_READY
         self.score = 0
         self.balls = INITIAL_BALLS
         self.high_score = 0
         
-        # 按键状态
         self.left_flipper_key = False
         self.right_flipper_key = False
         self.launch_key = False
@@ -113,8 +105,8 @@ class PinballGame:
                             self.launch_ball(power)
     
     def launch_ball(self, power):
-        dx = -1
-        dy = -power * 0.45
+        dx = -2.5
+        dy = -power * 0.5
         self.ball.reset(
             (LAUNCHER_POS[0] + LAUNCHER_WIDTH // 2, LAUNCHER_POS[1] - BALL_RADIUS),
             (dx, dy)
@@ -166,8 +158,8 @@ class PinballGame:
                     new_vy = ball_vel[1] - 2 * dot * ny
                     
                     self.ball.velocity = (
-                        new_vx * BOUNCE_DAMPING,
-                        new_vy * BOUNCE_DAMPING
+                        new_vx * WALL_BOUNCE_DAMPING,
+                        new_vy * WALL_BOUNCE_DAMPING
                     )
                     
                     dist_len = math.sqrt(dist_vector[0]**2 + dist_vector[1]**2)
@@ -218,19 +210,25 @@ class PinballGame:
                 
                 if dot < 0:
                     if flipper.is_active:
-                        bounce_multiplier = 1.5
-                        added_velocity = -8
+                        bounce_multiplier = 1.6
+                        added_velocity = -10
                         
                         if flipper.is_left:
-                            side_force = 4
+                            side_force = 5
                         else:
-                            side_force = -4
+                            side_force = -5
                         
                         new_vx = (ball_vel[0] - 2 * dot * nx) * bounce_multiplier + side_force
                         new_vy = (ball_vel[1] - 2 * dot * ny) * bounce_multiplier + added_velocity
                     else:
                         new_vx = (ball_vel[0] - 2 * dot * nx) * BOUNCE_DAMPING
                         new_vy = (ball_vel[1] - 2 * dot * ny) * BOUNCE_DAMPING
+                    
+                    speed = math.sqrt(new_vx**2 + new_vy**2)
+                    if speed > MAX_SPEED:
+                        scale = MAX_SPEED / speed
+                        new_vx *= scale
+                        new_vy *= scale
                     
                     self.ball.velocity = (new_vx, new_vy)
                     
@@ -263,12 +261,12 @@ class PinballGame:
                 ball_vel = self.ball.velocity
                 dot = ball_vel[0] * nx + ball_vel[1] * ny
                 
-                rotation_effect = 2 if obstacle.rotation_speed > 0 else -2
+                rotation_effect = 3 if obstacle.rotation_speed > 0 else -3
                 
-                self.ball.velocity = (
-                    (ball_vel[0] - 2 * dot * nx) * 0.9 + rotation_effect,
-                    (ball_vel[1] - 2 * dot * ny) * 0.9
-                )
+                new_vx = (ball_vel[0] - 2 * dot * nx) * 0.95 + rotation_effect
+                new_vy = (ball_vel[1] - 2 * dot * ny) * 0.95
+                
+                self.ball.velocity = (new_vx, new_vy)
                 
                 overlap = BALL_RADIUS + obs_radius - distance
                 self.ball.position = (
@@ -306,10 +304,10 @@ class PinballGame:
                 
                 ball_vel = self.ball.velocity
                 dot = ball_vel[0] * nx + ball_vel[1] * ny
-                self.ball.velocity = (
-                    (ball_vel[0] - 2 * dot * nx) * 1.1,
-                    (ball_vel[1] - 2 * dot * ny) * 1.1
-                )
+                new_vx = (ball_vel[0] - 2 * dot * nx) * 1.15
+                new_vy = (ball_vel[1] - 2 * dot * ny) * 1.15
+                
+                self.ball.velocity = (new_vx, new_vy)
                 
                 overlap = BALL_RADIUS + zone.radius - distance
                 self.ball.position = (
@@ -320,14 +318,10 @@ class PinballGame:
     def check_drain(self):
         ball_pos = self.ball.position
         
-        drain_left = FLIPPER_LEFT_POS[0] + FLIPPER_WIDTH
-        drain_right = FLIPPER_RIGHT_POS[0]
-        drain_y = SCREEN_HEIGHT - 50
-        
-        if ball_pos[1] > drain_y:
-            if drain_left < ball_pos[0] < drain_right:
+        if ball_pos[1] > SCREEN_HEIGHT - 50:
+            if DRAIN_LEFT < ball_pos[0] < DRAIN_RIGHT:
                 self.ball_lost()
-            elif ball_pos[1] > SCREEN_HEIGHT + 50:
+            elif ball_pos[1] > SCREEN_HEIGHT + 100:
                 self.ball_lost()
     
     def trigger_reward_lights(self):
